@@ -1,6 +1,7 @@
 #pragma once 
 
 #define FLASH_PAGE_SIZE_BYTES          (2u * 1024u)
+#define TOTAL_PAGE_COUNT               128u
 #define BL_START_ADDR                  0x08000000   //32KB
 #define APP_HEADER_START_ADDR          0x08008000   //2KB
 #define APP_START_ADDR                 0x08008800   //222KB
