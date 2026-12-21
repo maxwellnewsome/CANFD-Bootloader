@@ -5,8 +5,9 @@
 #include "stm32g474xx.h"
 
 #define APP_SIGNATURE_LEN       64u 
-#define APP_HEADER_MAGIC 0x126769ACu
+#define APP_HEADER_MAGIC        0x126769ACu
 #define APP_HEADER_VALID_MARKER 0x1849C8737F829ABu
+#define APP_HEADER_CRC          0x4C11DB7u
 
 typedef struct {
     uint32_t magic;

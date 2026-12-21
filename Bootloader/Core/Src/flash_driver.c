@@ -19,6 +19,7 @@ static bool flash_valid_address(uint32_t erase_start_addr, uint32_t len){
             (erase_start_addr + len <= APP_END_ADDR);
 }
 
+
 flash_status_t flash_erase(uint32_t erase_start_addr, uint32_t len){
     if(!flash_valid_address(erase_start_addr, len)) return DRIVER_FLASH_INVALID_ADDRESS;
     if((erase_start_addr %  FLASH_PAGE_SIZE_BYTES) != 0u) return DRIVER_FLASH_INVALID_ADDRESS;

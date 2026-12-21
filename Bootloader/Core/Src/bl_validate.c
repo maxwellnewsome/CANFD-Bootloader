@@ -1,12 +1,26 @@
 #include "bl_validate.h"
 #include "app_header.h"
 #include "flash_layout.h"
+#include "stm32g474xx.h"
 
 static bool verify_ecdsa_signature(const app_header_t *app_header){
 
 }
-static uint32_t get_crc(uint32_t size){ //crc calculations
+static uint32_t get_crc(uint32_t size_bytes){ //crc calculations
+    RCC->AHB1ENR |= RCC_AHB1ENR_CRCEN; //start CRC clock
+    (void)RCC->AHB1ENR;
 
+    CRC->INIT = 0xFFFFFFFFu; //reset value used
+    CRC->CR = CRC_CR_RESET | CRC_CR_REV_IN_0 | CRC_CR_REV_OUT;
+
+    for(int i = 0; i < size_bytes; i++){
+        *(volatile uint8_t *)&CRC->DR = *(volatile uint8_t *)(APP_START_ADDR + i);
+    }
+
+    uint32_t crc_dr = CRC->DR;
+    RCC->AHB1ENR &= ~RCC_AHB1ENR_CRCEN; //stop CRC clock
+
+    return crc_dr ^ 0xFFFFFFFFu;
 }
 
 bl_validate_status_t is_app_valid(const app_header_t *app_header){
