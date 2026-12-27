@@ -1,28 +1,31 @@
 #include "flash_driver.h"
 #include "flash_layout.h"
 
-void flash_unlock(void) {
+static void flash_unlock() {
     if(FLASH->CR & FLASH_CR_LOCK){
         FLASH->KEYR = FLASH_KEY1;
         FLASH->KEYR = FLASH_KEY2;
     }
 }
 
-void flash_lock(void) {
+static void flash_lock(void) {
     while(FLASH->SR & FLASH_SR_BSY);
 
     FLASH->CR |= FLASH_CR_LOCK;
 }
 
-static bool flash_valid_address(uint32_t erase_start_addr, uint32_t len){
-    return (erase_start_addr >= APP_HEADER_START_ADDR) &&
-            (erase_start_addr + len <= APP_END_ADDR);
+static bool flash_valid_address(uint32_t start_addr, uint32_t len, bank_t bank){
+    uint32_t app_header_start_addr = ((bank == BANK1) ? APP_HEADER_START_ADDR : APP_STAGING_HEADER_START_ADDR);
+    uint32_t app_end_addr = (app_header_start_addr + FLASH_PAGE_SIZE_BYTES + APP_MAX_SIZE);
+
+    return (start_addr >= app_header_start_addr) &&
+            (start_addr + len <= app_end_addr);
 }
 
 
-flash_status_t flash_erase(uint32_t erase_start_addr, uint32_t len){
-    if(!flash_valid_address(erase_start_addr, len)) return DRIVER_FLASH_INVALID_ADDRESS;
-    if((erase_start_addr %  FLASH_PAGE_SIZE_BYTES) != 0u) return DRIVER_FLASH_INVALID_ADDRESS;
+flash_status_t flash_erase(uint32_t erase_start_addr, uint32_t len, bank_t bank){
+    if(!flash_valid_address(erase_start_addr, len, bank)) return DRIVER_FLASH_INVALID_ADDRESS;
+    if((erase_start_addr % FLASH_PAGE_SIZE_BYTES) != 0u) return DRIVER_FLASH_INVALID_ADDRESS;
     
     flash_unlock();
     while(FLASH->SR & FLASH_SR_BSY);
@@ -56,8 +59,8 @@ flash_status_t flash_erase(uint32_t erase_start_addr, uint32_t len){
     return DRIVER_FLASH_OK;
 }
 
-flash_status_t flash_write(uint32_t write_start_addr, const uint32_t *data, uint32_t len){
-    if(!flash_valid_address(write_start_addr, len) || ((write_start_addr % 8) != 0)) return DRIVER_FLASH_INVALID_ADDRESS;
+flash_status_t flash_write(uint32_t write_start_addr, const uint32_t *data, uint32_t len, bank_t bank){
+    if(!flash_valid_address(write_start_addr, len, bank) || ((write_start_addr % 8) != 0)) return DRIVER_FLASH_INVALID_ADDRESS;
     if(len % 8 != 0) return DRIVER_FLASH_INVALID_PARAM;
     
     flash_unlock();

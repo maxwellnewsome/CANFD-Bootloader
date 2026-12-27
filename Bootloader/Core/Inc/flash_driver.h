@@ -17,8 +17,10 @@ typedef enum{
     DRIVER_FLASH_INVALID_PARAM
 }flash_status_t;
 
-static void flash_unlock(void);
-static void flash_lock(void);
-static bool flash_valid_address(uint32_t flash_addr, uint32_t len);
-flash_status_t flash_erase(uint32_t erase_start_addr, uint32_t len);
-flash_status_t flash_write(uint32_t erase_start_addr, const uint32_t *data, uint32_t len);
+typedef enum {
+    BANK1,
+    BANK2
+} bank_t;
+
+flash_status_t flash_erase(uint32_t erase_start_addr, uint32_t len, bank_t bank);
+flash_status_t flash_write(uint32_t erase_start_addr, const uint32_t *data, uint32_t len, bank_t bank);

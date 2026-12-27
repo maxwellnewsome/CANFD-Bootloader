@@ -6,4 +6,7 @@
 #define APP_HEADER_START_ADDR          0x08008000   //2KB
 #define APP_START_ADDR                 0x08008800   //222KB
 #define APP_MAX_SIZE                   (222u * 1024u)
-#define APP_END_ADDR                   (APP_START_ADDR + APP_MAX_SIZE) 
+#define APP_END_ADDR                   (APP_START_ADDR + APP_MAX_SIZE)
+#define APP_STAGING_HEADER_START_ADDR        (APP_END_ADDR)
+#define APP_STAGING_START_ADDR         (APP_END_ADDR + FLASH_PAGE_SIZE_BYTES)
+#define APP_STAGING_END_ADDR           (APP_STAGING_START_ADDR + APP_MAX_SIZE)

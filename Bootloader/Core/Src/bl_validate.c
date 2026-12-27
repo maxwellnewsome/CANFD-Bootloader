@@ -14,7 +14,7 @@ static uint32_t get_crc(uint32_t size_bytes){ //crc calculations
     CRC->CR = CRC_CR_RESET | CRC_CR_REV_IN_0 | CRC_CR_REV_OUT;
 
     for(int i = 0; i < size_bytes; i++){
-        *(volatile uint8_t *)&CRC->DR = *(volatile uint8_t *)(APP_START_ADDR + i);
+        *(volatile uint8_t *)&CRC->DR = *(volatile uint8_t *)(APP_NOT_VALIDATED_START_ADDR + i);
     }
 
     uint32_t crc_dr = CRC->DR;
