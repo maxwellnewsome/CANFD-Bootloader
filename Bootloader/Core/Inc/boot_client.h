@@ -22,12 +22,14 @@
 
 /* Negative response codes */
 #define UDS_NRC_UNKNOWN_SERVICE   0x11U
+#define UDS_NRC_BAD_SUBFUNCTION   0x12U
 #define UDS_NRC_BAD_LENGTH        0x13U
 #define UDS_NRC_WRONG_ORDER       0x24U
 #define UDS_NRC_OUT_OF_RANGE      0x31U
 #define UDS_NRC_PROGRAM_FAIL      0x72U
 #define UDS_NRC_WRONG_COUNTER     0x73U
 #define UDS_NRC_PENDING           0x78U
+#define UDS_NRC_WRONG_SESSION     0x7FU
 
 /* Firmware bytes per 0x36 block */
 #define UDS_BLOCK_SIZE            56U
@@ -42,21 +44,8 @@ typedef struct{
     uint32_t flash_addr;
     uint32_t firmware_size;
     uint8_t NRC;
-    uint8_t firmware_bytes[56];
+    uint8_t firmware_bytes[UDS_BLOCK_SIZE];
 } UDS_Request_Frame_t;
-
-typedef struct{
-    uint8_t PCI;
-    uint8_t SID_response;
-    uint8_t sub_function;
-    uint8_t size_format;
-    uint8_t max_length;
-    uint8_t NRC;
-    uint32_t normal_time;
-    uint32_t pending_time;
-    uint8_t counter;
-    uint8_t firmware_bytes[56];
-} UDS_Response_Frame_t;
 
 typedef enum {
     REQUEST_FRAME_OK,
@@ -65,4 +54,4 @@ typedef enum {
     REQUEST_COMPLETE
 } Request_Status_t;
 
-
+Request_Status_t handle_flasher_instructions(void);
