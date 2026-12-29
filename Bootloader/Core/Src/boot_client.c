@@ -107,7 +107,7 @@ static Request_Status_t build_request_frame(UDS_Request_Frame_t *request_frame) 
 
         case UDS_SID_TRANSFER:
             //SID + counter + 1 to 56 firmware bytes
-            if (!downloaded_app && ! downloading_header) { //check if download started yet
+            if (!downloading_app && !downloading_header) { //check if download started yet
                 request_frame->NRC = UDS_NRC_WRONG_ORDER;
             } else if ((((request_frame->PCI - 2u) == 0u) || (request_frame->PCI > UDS_BLOCK_SIZE + 2u) ||
                         ((request_frame->PCI - 2u) % 8) != 0)) {
