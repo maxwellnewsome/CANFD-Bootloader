@@ -11,4 +11,8 @@ typedef enum{
     BL_VALIDATE_MARKER_INVALID
 }bl_validate_status_t;
 
-bl_validate_status_t is_app_valid(const app_header_t app_header);
+//everything except the valid marker. Use in finish_download(), before the marker is written
+bl_validate_status_t is_app_content_valid(const app_header_t *app_header, uint32_t app_start_addr);
+
+//content + valid marker. Use at boot
+bl_validate_status_t is_app_valid(const app_header_t *app_header, uint32_t app_start_addr);

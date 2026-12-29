@@ -100,7 +100,7 @@ static Request_Status_t build_request_frame(UDS_Request_Frame_t *request_frame) 
         case UDS_SID_TRANSFER :
             //SID + counter + 1 to 56 firmware bytes
             if(!download_in_progress) { //check if download started yet
-                request_frame->NRC = UDS_NRC_WRONG_SESSION;
+                request_frame->NRC = UDS_NRC_WRONG_ORDER;
             } else if((((request_frame->PCI - 2u) == 0u) || (request_frame->PCI > UDS_BLOCK_SIZE + 2u) ||
                 ((request_frame->PCI - 2u) % 8) != 0)) {
                 request_frame->NRC = UDS_NRC_BAD_LENGTH;
@@ -244,6 +244,11 @@ static uint8_t write_block(const UDS_Request_Frame_t *request_frame) {
 
 static uint8_t finish_download(void) {
     //TODO: check that all bytes arrived, check the CRC, write the header, end the download
+    if(firmware_bytes_left != 0) {
+        return UDS_NRC_WRONG_ORDER;
+    }
+
+    
     return UDS_NRC_PROGRAM_FAIL;
 }
 
