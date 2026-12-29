@@ -10,23 +10,23 @@
 /* Definitions                                                               */
 /* ========================================================================= */
 
-#define FDCAN_INIT_TIMEOUT_MS 10UL //same as ST
-#define FDCAN_ELEMENT_SIZE 72UL //8 bytes header + 64 bytes data
-#define RX_FIFO_START_ADDRESS (SRAMCAN_BASE + 0xB0UL) //ram base + filters = start address of rxFifo for FDCAN1
-#define TX_FIFO_START_ADDRESS (SRAMCAN_BASE + 0x278UL) //message ram base + all of mram - Tx Buffers
+#define FDCAN_INIT_TIMEOUT_MS       10UL //same as ST
+#define FDCAN_ELEMENT_SIZE          72UL //8 bytes header + 64 bytes data
+#define RX_FIFO_START_ADDRESS       (SRAMCAN_BASE + 0xB0UL) //ram base + filters = start address of rxFifo for FDCAN1
+#define TX_FIFO_START_ADDRESS       (SRAMCAN_BASE + 0x278UL) //message ram base + all of mram - Tx Buffers
 /*
 Compount literal makes new strcut with these default values each call.
 This struct is for a clock rate of 80MHz
 */
-#define FDCAN_TIME_CONFIG_DEFAULT() {  \
-    .nominal_sjw = 32U,                 \
-    .nominal_prescaler = 1U,            \
-    .nominal_tseg1 = 127U,              \
-    .nominal_tseg2 = 32U,               \
-    .data_sjw = 8U,                     \
-    .data_prescaler = 1U,               \
-    .data_tseg1 = 31U,                  \
-    .data_tseg2 = 8U,                   \
+#define FDCAN_TIME_CONFIG_DEFAULT() { \
+    .nominal_sjw = 32U,               \
+    .nominal_prescaler = 1U,          \
+    .nominal_tseg1 = 127U,            \
+    .nominal_tseg2 = 32U,             \
+    .data_sjw = 8U,                   \
+    .data_prescaler = 1U,             \
+    .data_tseg1 = 31U,                \
+    .data_tseg2 = 8U,                 \
 }
 
 /* ========================================================================= */
@@ -40,7 +40,7 @@ typedef enum {
     FDCAN_INVALID_PARAM,
     FDCAN_RX_FIFO_EMPTY,
     FDCAN_TX_FIFO_FULL
-}Fdcan_Status_t;
+} Fdcan_Status_t;
 
 typedef enum {
     FDCAN_MODE_NORMAL = 0, //normal can operation
@@ -53,7 +53,7 @@ typedef enum {
 typedef enum {
     FDCAN_FIFO_MODE_BLOCKING = 0,
     FDCAN_FIFO_MODE_OVERWRITE
-}Fdcan_Rx_Fifo_Mode_t;
+} Fdcan_Rx_Fifo_Mode_t;
 
 /* ========================================================================= */
 /* Structs                                                                   */
@@ -122,7 +122,7 @@ Fdcan_Status_t FDCAN_ReadRxMessage(Fdcan_Frame_t *rx_frame);
     Configure with BRSE, FDOE, FDF, BRS = 1, for CANFD with bit rate switching
 */
 
- //use pointer to not copy entire struct :1958
+//use pointer to not copy entire struct :1958
 Fdcan_Status_t FDCAN_SendTxMessage(Fdcan_Frame_t *tx_frame); //const so that we do not edit what should be sent
 //- DLC should = actual data filled in buffer every time
 
@@ -133,7 +133,7 @@ Fdcan_Status_t FDCAN_SendTxMessage(Fdcan_Frame_t *tx_frame); //const so that we 
 uint8_t FDCAN_GetRxErrorCount(void); //read the FDCAN_ERC REC[6:0] and return value. >127 = error passive
 uint8_t FDCAN_GetTxErrorCount(void); //read the FDCAN_ERC TEC[7:0] and return value >127 = error passive > 255 = bus off
 Fdcan_Status_t FDCAN_TimeoutError(bool want_set); //will return true if too many cycle without setting CCCR INIT bit occurs
-char* FDCAN_GetLastDataErrorCodeString(uint8_t error_code); //returns name of error given error code
+char *FDCAN_GetLastDataErrorCodeString(uint8_t error_code); //returns name of error given error code
 Fdcan_Diagnostics_t FDCAN_Diagnostics(void); //returns a struct with all diagnostic information bundled
 
 /* ========================================================================= */

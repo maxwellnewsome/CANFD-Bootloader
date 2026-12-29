@@ -4,18 +4,18 @@
 #include "stm32g4xx.h"
 
 #define FLASH_SR_ERRORS (FLASH_SR_PROGERR | \
-                        FLASH_SR_SIZERR |  \
-                        FLASH_SR_PGAERR |  \
-                        FLASH_SR_PGSERR |  \
-                        FLASH_SR_WRPERR)
+                         FLASH_SR_SIZERR |  \
+                         FLASH_SR_PGAERR |  \
+                         FLASH_SR_PGSERR |  \
+                         FLASH_SR_WRPERR)
 
-typedef enum{
+typedef enum {
     DRIVER_FLASH_OK,
     DRIVER_FLASH_ERR,
     DRIVER_FLASH_BUSY,
     DRIVER_FLASH_INVALID_ADDRESS,
     DRIVER_FLASH_INVALID_PARAM
-}flash_status_t;
+} flash_status_t;
 
 typedef enum {
     BANK1,
