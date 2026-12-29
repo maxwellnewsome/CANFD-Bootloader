@@ -12,8 +12,8 @@
 static bool programming = false;
 static uint8_t block_count = 0; //wraps at 256
 static bool download_in_progress = false;
-static uint32_t requested_download_size = 0u;
 static uint32_t firmware_bytes_left = 0u;
+static uint32_t next_write_addr = 0u;
 
 
 /* UDS sends multi-byte numbers high byte first */
@@ -58,45 +58,68 @@ static Request_Status_t build_request_frame(UDS_Request_Frame_t *request_frame) 
     }
 
     const uint8_t *uds = &rx_frame.data[1u + pci_offset]; //uds[0] = SID for both short and long frames
-    bool length_ok = false;
 
     request_frame->SID_request = uds[0];
 
     switch(request_frame->SID_request){
         case UDS_SID_RESET : //fall into session (same format)
-        case UDS_SID_SESSION :
-            length_ok = (request_frame->PCI == 2u);
             request_frame->sub_function = uds[1];
+            if(request_frame->PCI != 2u) {
+                request_frame->NRC = UDS_NRC_BAD_LENGTH;
+            }else if(sub_function != UDS_RESET_HARD){
+                request_frame->NRC = UDS_NRC_BAD_SUBFUNCTION;
+            }
+            break;
+        case UDS_SID_SESSION :
+            request_frame->sub_function = uds[1];
+            if(request_frame->PCI != 2u) {
+                request_frame->NRC = UDS_NRC_BAD_LENGTH;
+            }else if(sub_function != UDS_SESSION_PROGRAMMING){
+                request_frame->NRC = UDS_NRC_BAD_SUBFUNCTION;
+            }
             break;
 
         case UDS_SID_DOWNLOAD :
-            length_ok = (request_frame->PCI == 11u);
             request_frame->data_format = uds[1];
             request_frame->size_addr_format = uds[2];
             request_frame->flash_addr = read_u32_be(&uds[3]);
             request_frame->firmware_size = read_u32_be(&uds[7]);
+
+            if(request_frame->PCI != 11u) {
+                request_frame->NRC = UDS_NRC_BAD_LENGTH;
+            } else if(!programming){
+                request_frame->NRC = UDS_NRC_WRONG_SESSION;
+            } else if((request_frame->data_format != 0x00u) || (request_frame->size_addr_format != 0x44u) ||
+                (request_frame->flash_addr != APP_START_ADDR) || (request_frame->firmware_size > APP_MAX_SIZE) ||
+                (request_frame->firmware_size == 0) || (request_frame->firmware_size % 8 != 0)) { 
+                    /*flasher wants to write app start addr, but bootloader writes to staging addr first, then copoies valid app over*/
+                request_frame->NRC = UDS_NRC_OUT_OF_RANGE;
+            }
             break;
 
         case UDS_SID_TRANSFER :
             //SID + counter + 1 to 56 firmware bytes
-            length_ok = (request_frame->PCI > 2u) && (request_frame->PCI <= UDS_BLOCK_SIZE + 2u);
-            if(length_ok) {
+            if(!download_in_progress) { //check if download started yet
+                request_frame->NRC = UDS_NRC_WRONG_SESSION;
+            } else if((((request_frame->PCI - 2u) == 0u) || (request_frame->PCI > UDS_BLOCK_SIZE + 2u) ||
+                ((request_frame->PCI - 2u) % 8) != 0)) {
+                request_frame->NRC = UDS_NRC_BAD_LENGTH;
+            }
+            if(request_frame->NRC == 0){
                 request_frame->counter = uds[1];
                 memcpy(request_frame->firmware_bytes, &uds[2], request_frame->PCI - 2u);
             }
             break;
 
         case UDS_SID_EXIT :
-            length_ok = (request_frame->PCI == 1u);
+            if(request_frame->PCI != 1u) {
+                request_frame->NRC = UDS_NRC_BAD_LENGTH;
+            }
             break;
 
         default :
             request_frame->NRC = UDS_NRC_UNKNOWN_SERVICE;
             return REQUEST_FRAME_OK;
-    }
-
-    if(!length_ok) {
-        request_frame->NRC = UDS_NRC_BAD_LENGTH;
     }
 
     return REQUEST_FRAME_OK;
@@ -160,22 +183,15 @@ static Fdcan_Status_t send_response(const UDS_Request_Frame_t *request_frame) {
     They return an error until they are written, so the flasher is never told that unfinished work succeeded.
 */
 static uint8_t start_download(const UDS_Request_Frame_t *request_frame) {
-    //TODO: check the request, send pending, erase the header then the app, save the state for write_block
-    download_in_progress = false; //in case another download (0x34) comes in, we must replace 
-    if(!programming){
-        return UDS_NRC_WRONG_SESSION;
-    }
-    if((request_frame->data_format != 0x00u) || (request_frame->size_addr_format != 0x44u) ||
-        (request_frame->flash_addr != APP_START_ADDR) || request_frame->firmware_size > APP_MAX_SIZE){ 
-            /*flasher wants to write app start addr, but bootloader writes to staging addr first, then copoies valid app over*/
-        return UDS_NRC_OUT_OF_RANGE;
-    }
+    //TODO: check the request, send pending, erase the header then the app, save the state for write_block 
+
+    download_in_progress = false; //in case another download (0x34) comes in, we must replace
 
     UDS_Request_Frame_t pending_frame = {0};
     pending_frame.NRC = UDS_NRC_PENDING;
     pending_frame.SID_request = request_frame->SID_request; 
 
-    Fdcan_Status_t tx_status = send_response(&pending_frame); //if send fails, the fail will result on flasher side when it does not wait for pending time
+    send_response(&pending_frame); //if send fails, the fail will result on flasher side when it does not wait for pending time
 
     flash_status_t flash_status = flash_erase(APP_STAGING_HEADER_START_ADDR, APP_HEADER_SIZE, BANK2);
     if(flash_status != DRIVER_FLASH_OK){
@@ -190,14 +206,40 @@ static uint8_t start_download(const UDS_Request_Frame_t *request_frame) {
     block_count = 1;
     download_in_progress = true;
     firmware_bytes_left = request_frame->firmware_size;
+    next_write_addr = APP_STAGING_START_ADDR;
 
     return 0;
 }
 
 static uint8_t write_block(const UDS_Request_Frame_t *request_frame) {
-    (void)request_frame;
     //TODO: check the counter and length, write the block to flash, update the state
-    return UDS_NRC_PROGRAM_FAIL;
+    bool first_block = (next_write_addr == APP_STAGING_START_ADDR);
+    if(!first_block && (request_frame->counter == (uint8_t)(block_count - 1u))) {
+        return 0; //this indicates nothing went wrong, but we skip a write because flasher is 1 block behind due to a lost reply, therefore this is a resend
+    }
+    if((request_frame->counter != block_count)) { //if not one off and still not equal, flasher and bootloader are not agreeing on counter
+        return UDS_NRC_WRONG_COUNTER;
+    }
+
+    uint32_t firmware_bytes_to_write = request_frame->PCI - 2u; //guaranteed to be a multiple of 8 from build_request_frame()
+    if(firmware_bytes_to_write > firmware_bytes_left){ //do here instead of build_request_frame() because if resend, build will reject a valid resend
+        return UDS_NRC_OUT_OF_RANGE;
+    }
+
+    uint32_t words[UDS_BLOCK_SIZE / 4];
+    memcpy(words, request_frame->firmware_bytes, firmware_bytes_to_write);
+    flash_status_t flash_status = flash_write(next_write_addr, words, firmware_bytes_to_write, BANK2);
+    if(flash_status != DRIVER_FLASH_OK){
+        download_in_progress = false;
+        return UDS_NRC_PROGRAM_FAIL;
+    }
+
+    block_count++;
+    firmware_bytes_left = firmware_bytes_left - firmware_bytes_to_write;
+    next_write_addr += firmware_bytes_to_write; //when fbtw is less than 56, that means it's actually done and flasher should call exit anyway
+    resend = false;
+
+    return 0;
 }
 
 static uint8_t finish_download(void) {
@@ -211,16 +253,9 @@ static uint8_t finish_download(void) {
 static void handle_request(UDS_Request_Frame_t *request_frame) {
     switch(request_frame->SID_request){
         case UDS_SID_RESET : //the reset itself happens after the reply is sent
-            if(request_frame->sub_function != UDS_RESET_HARD) {
-                request_frame->NRC = UDS_NRC_BAD_SUBFUNCTION;
-            }
             break;
         case UDS_SID_SESSION :
-            if(request_frame->sub_function == UDS_SESSION_PROGRAMMING) {
-                programming = true;
-            } else {
-                request_frame->NRC = UDS_NRC_BAD_SUBFUNCTION;
-            }
+            programming = true; //bad sub function is handled in frame builder
             break;
         case UDS_SID_DOWNLOAD :
             request_frame->NRC = start_download(request_frame);
