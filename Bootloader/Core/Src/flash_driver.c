@@ -33,13 +33,18 @@ flash_status_t flash_erase(uint32_t erase_start_addr, uint32_t len, bank_t bank)
     FLASH->SR = FLASH_SR_ERRORS; //clear programming bits from prev programming by writing a 1
 
     FLASH->CR |= FLASH_CR_PER;   //enable page erase
-    FLASH->CR &= ~FLASH_CR_BKER; //BKER = 0 -> selects bank 1
+    if(bank == BANK2){
+        FLASH->CR |= FLASH_CR_BKER; //BKER = 1 -> selects bank 2
+    } else {
+        FLASH->CR &= ~FLASH_CR_BKER; //BKER = 0 -> selects bank 1
+    }
 
     uint32_t pages_to_erase = (len + FLASH_PAGE_SIZE_BYTES - 1) / FLASH_PAGE_SIZE_BYTES; //round up to multipes of 2KB
 
     for (uint32_t i = 0; i < pages_to_erase; i++) {
         uint32_t page_to_erase_addr = erase_start_addr + (i * FLASH_PAGE_SIZE_BYTES);
-        uint32_t page_to_erase = (page_to_erase_addr - BL_START_ADDR) / FLASH_PAGE_SIZE_BYTES;
+        uint32_t page_to_erase = (bank == BANK1) ? (page_to_erase_addr - BL_START_ADDR) / FLASH_PAGE_SIZE_BYTES :
+                                                (page_to_erase_addr - APP_STAGING_HEADER_START_ADDR) / FLASH_PAGE_SIZE_BYTES;
         FLASH->CR &= ~FLASH_CR_PNB; //clear current page number set in bits 3-9
         FLASH->CR |= page_to_erase << FLASH_CR_PNB_Pos;
         FLASH->CR |= FLASH_CR_STRT;

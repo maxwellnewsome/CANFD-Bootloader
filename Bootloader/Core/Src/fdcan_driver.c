@@ -1,6 +1,5 @@
 #include "fdcan_driver.h"
-#include "stm32g474xx.h"
-#include "board.h"
+#include "stm32g4xx.h"
 
 static bool initialized = false;
 
@@ -22,6 +21,21 @@ static uint8_t FDCAN_GetLastDataErrorCode(uint32_t psr) {
 
 static bool in_range(uint32_t value, uint32_t max, uint32_t min) {
     return value <= max && value >= min;
+}
+
+void FDCAN_ClockInit(void) {
+    RCC->CCIPR = (RCC->CCIPR & ~RCC_CCIPR_FDCANSEL) | (0x2U << RCC_CCIPR_FDCANSEL_Pos); //PCLK1 feeds FDCAN. Must be 80MHz to match FDCAN_TIME_CONFIG_DEFAULT
+    RCC->APB1ENR1 |= RCC_APB1ENR1_FDCANEN; //turn on FDCAN's clock
+    (void)RCC->APB1ENR1; //wait for read back (small delay)
+}
+
+void FDCAN_PinInit(void) {
+    RCC->AHB2ENR |= RCC_AHB2ENR_GPIOBEN; //turn on port B's clock
+    (void)RCC->AHB2ENR; //wait for read back (small delay)
+
+    GPIOB->AFR[1] = (GPIOB->AFR[1] & ~(0xFFU)) | (0x9U << 0) | (0x9U << 4); //choose AF9 (FDCAN1) for PB8 (RX) and PB9 (TX)
+    GPIOB->OSPEEDR |= (0x3U << 16) | (0x3U << 18); //choose speed "very high"
+    GPIOB->MODER = (GPIOB->MODER & ~(0xFU << 16)) | (0xAU << 16); //turn on alternate function mode (must choose FDCAN1 before setting this)
 }
 
 Fdcan_Status_t FDCAN_Init(Fdcan_Config_t *config) {
@@ -201,10 +215,10 @@ char *FDCAN_GetLastDataErrorCodeString(uint8_t error_code) {
 }
 
 Fdcan_Status_t FDCAN_TimeoutError(bool want_set) {
-    uint32_t start_time = Board_GetTick();
+    uint32_t start_time = HAL_GetTick();
 
     while ((FDCAN1->CCCR & FDCAN_CCCR_INIT) == !want_set) {
-        if (Board_GetTick() - start_time >= FDCAN_INIT_TIMEOUT_MS) {
+        if (HAL_GetTick() - start_time >= FDCAN_INIT_TIMEOUT_MS) {
             return FDCAN_TIMEOUT;
         }
     }

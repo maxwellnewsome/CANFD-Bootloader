@@ -49,6 +49,8 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     Core/Src/bl_jump.c
     Core/Src/flash_driver.c
     Core/Src/boot_client.c
+    Core/Src/fdcan_driver.c
+    Core/Src/bl_validate.c
 )
 
 # Add include paths
