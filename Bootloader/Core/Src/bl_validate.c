@@ -2,12 +2,23 @@
 #include "app_header.h"
 #include "flash_layout.h"
 #include "stm32g474xx.h"
+#include "uECC.h"
+#include "public_key.h"
 
 static bool verify_ecdsa_signature(const app_header_t *app_header, uint32_t app_start_addr) {
-    (void)app_header;
-    (void)app_start_addr;
-    //TODO: check the signature. Until then every signature is accepted
-    return true;
+    uint8_t hash[32];
+    uECC_SHA256_HashContext sha256;
+
+    //hash the header fields before the signature, then the app
+    uECC_SHA256_HashContext_init(&sha256); //give struct variables real functions to point to 
+    sha256.uECC.init_hash(&sha256.uECC); //initialize hash
+    sha256.uECC.update_hash(&sha256.uECC, (const uint8_t *)app_header, offsetof(app_header_t, ecdsa_signature));
+    //only include up to signature, because hash on PC is made without it, as it does not exist yet
+    sha256.uECC.update_hash(&sha256.uECC, (const uint8_t *)app_start_addr, app_header->size);
+    sha256.uECC.finish_hash(&sha256.uECC, hash);
+
+    //1 = signature was made from this hash with my private key
+    return uECC_verify(PUBLIC_KEY, hash, sizeof(hash), app_header->ecdsa_signature, uECC_secp256r1()) == 1;
 }
 
 static uint32_t get_crc(uint32_t start_addr, uint32_t size_bytes) { //crc calculations, matches zlib.crc32

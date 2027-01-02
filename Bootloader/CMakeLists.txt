@@ -40,7 +40,6 @@ add_subdirectory(cmake/stm32cubemx)
 # Link directories setup
 target_link_directories(${CMAKE_PROJECT_NAME} PRIVATE
     # Add user defined library search paths
-    Core/Src/bl_jump.c
 )
 
 # Add sources to executable
@@ -51,16 +50,24 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     Core/Src/boot_client.c
     Core/Src/fdcan_driver.c
     Core/Src/bl_validate.c
+    micro-ecc-master/uECC.c
 )
 
 # Add include paths
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
     # Add user defined include paths
+    micro-ecc-master
 )
 
 # Add project symbols (macros)
 target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE
     # Add user defined symbols
+    uECC_SUPPORTS_SHA256=1      #using this one
+    uECC_SUPPORTS_secp160r1=0   #not using these
+    uECC_SUPPORTS_secp192r1=0
+    uECC_SUPPORTS_secp224r1=0
+    uECC_SUPPORTS_secp256k1=0
+    uECC_SUPPORT_COMPRESSED_POINT=0 #do not want to compress keys to 33 bytes. Using full 64
 )
 
 # Remove wrong libob.a library dependency when using cpp files
@@ -72,3 +79,5 @@ target_link_libraries(${CMAKE_PROJECT_NAME}
 
     # Add user defined libraries
 )
+
+set_source_files_properties(micro-ecc-master/uECC.c PROPERTIES COMPILE_OPTIONS "-Os")
